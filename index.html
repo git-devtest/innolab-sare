@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InnoLab Jamundí | Gestión de Asistencia y Reportes - Oficina TIC</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            govblue: '#3366CC',
+            jamundigreen: '#1B5E20',
+            jamundigreenlight: '#2E7D32',
+            jamundigold: '#D97706',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+  <!-- Barra institucional GOV.CO -->
+  <div class="bg-govblue text-white text-xs py-1.5 px-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center gap-2 font-semibold tracking-wide">
+        <span class="bg-white text-govblue px-1.5 py-0.5 rounded font-bold text-[11px]">GOV.CO</span>
+        <span class="hidden sm:inline">Portal Territorial de Colombia</span>
+      </div>
+      <a href="https://www.jamundi.gov.co/Paginas/default.aspx" target="_blank" rel="noopener noreferrer"
+         class="underline hover:text-amber-200 transition">
+        Ir al portal oficial de la Alcaldía Municipal de Jamundí ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Encabezado Alcaldía Municipal de Jamundí - Oficina TIC -->
+  <header class="bg-white border-b-4 border-jamundigreen shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-lg bg-jamundigreen flex flex-col items-center justify-center text-white font-bold shadow-sm border-b-4 border-jamundigold shrink-0">
+          <span class="text-sm leading-none">TIC</span>
+          <span class="text-[9px] tracking-wider text-amber-300 mt-0.5">LAB</span>
+        </div>
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-jamundigreen">
+            Alcaldía Municipal de Jamundí · Oficina TIC
+          </p>
+          <h1 class="text-lg md:text-xl font-bold text-slate-900 leading-tight">
+            InnoLab · Sistema de Asistencia y Reportes Estadísticos
+          </h1>
+          <p class="text-xs text-slate-500">
+            Plan de Desarrollo 2024–2027 "Jamundí se Transforma" · PostgreSQL 16 + FastAPI
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles de rol y estado -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+          <label for="roleSelect" class="text-xs font-semibold text-slate-600">Rol activo:</label>
+          <select id="roleSelect" class="text-xs font-bold bg-white border border-slate-300 rounded px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-jamundigreen">
+            <option value="coordinador">Coordinador TIC</option>
+            <option value="gestor_digital">Tutor / Gestor Digital</option>
+            <option value="consulta">Solo Consulta</option>
+          </select>
+        </div>
+        <div id="apiStatus" class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="statusText">Verificando API...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navegación por pestañas -->
+    <nav class="max-w-7xl mx-auto px-4 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
+      <button onclick="switchTab('reportes')" id="tab-reportes"
+              class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-jamundigreen text-jamundigreen bg-green-50/70">
+        1. Panel y Reportes
+      </button>
+      <button onclick="switchTab('asistencia')" id="tab-asistencia"
+              class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-jamundigreen hover:bg-slate-50">
+        2. Registrar Asistencia
+      </button>
+      <button onclick="switchTab('cursos')" id="tab-cursos"
+              class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-jamundigreen hover:bg-slate-50">
+        3. Crear Curso / Jornada
+      </button>
+      <button onclick="switchTab('pendientes')" id="tab-pendientes"
+              class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-jamundigreen hover:bg-slate-50 flex items-center gap-2">
+        4. Pendientes por Completar
+        <span id="badgePendientes" class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Alerta global flotante -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md px-4 py-3 rounded-lg shadow-lg border text-sm font-medium"></div>
+
+  <!-- Contenido principal -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1">
+
+    <!-- ==================== TAB 1: PANEL Y REPORTES ==================== -->
+    <section id="panel-reportes" class="tab-panel space-y-6">
+      <!-- Tarjetas KPI -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">Ciudadanos Capacitados (2026)</p>
+              <p id="kpiCiudadanos" class="text-3xl font-bold text-jamundigreen mt-1">--</p>
+            </div>
+            <span class="text-xs font-semibold bg-green-100 text-jamundigreen px-2 py-1 rounded">Meta: 2.500</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 mt-3 overflow-hidden">
+            <div id="barCiudadanos" class="bg-jamundigreen h-2 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+          <p id="pctCiudadanos" class="text-xs text-slate-500 mt-1.5">Avance: -- %</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">Funcionarios Capacitados (2026)</p>
+              <p id="kpiFuncionarios" class="text-3xl font-bold text-govblue mt-1">--</p>
+            </div>
+            <span class="text-xs font-semibold bg-blue-100 text-govblue px-2 py-1 rounded">Meta: 160</span>
+          </div>
+          <div class="w-full bg-slate-100 rounded-full h-2 mt-3 overflow-hidden">
+            <div id="barFuncionarios" class="bg-govblue h-2 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+          <p id="pctFuncionarios" class="text-xs text-slate-500 mt-1.5">Avance: -- %</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-xs font-semibold uppercase text-slate-500">Registros Pendientes</p>
+              <p id="kpiPendientes" class="text-3xl font-bold text-jamundigold mt-1">--</p>
+            </div>
+            <span class="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-1 rounded">Control semanal</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-3">
+            Asistentes sin correo o teléfono completo (ingresos presenciales rápidos o histórico 2026).
+          </p>
+        </div>
+      </div>
+
+      <!-- Filtros y exportación -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-slate-100">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Vigencia (Año)</label>
+              <select id="filtroAnio" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="2026" selected>2026</option>
+                <option value="2027">2027</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Mes</label>
+              <select id="filtroMes" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="">Todos los meses</option>
+                <option value="1">Enero</option>
+                <option value="2">Febrero</option>
+                <option value="3">Marzo</option>
+                <option value="4">Abril</option>
+                <option value="5">Mayo</option>
+                <option value="6">Junio</option>
+                <option value="7">Julio</option>
+                <option value="8">Agosto</option>
+                <option value="9">Septiembre</option>
+                <option value="10">Octubre</option>
+                <option value="11">Noviembre</option>
+                <option value="12">Diciembre</option>
+              </select>
+            </div>
+            <button onclick="cargarReportes()" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">
+              Consultar cifras
+            </button>
+          </div>
+
+          <button onclick="descargarExcel()" class="bg-jamundigreen hover:bg-jamundigreenlight text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+            <span>⬇ Descargar Reporte Oficial (.xlsx)</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+                <th class="py-2.5 px-3 rounded-tl-lg">Mes</th>
+                <th class="py-2.5 px-3">Línea / Programa</th>
+                <th class="py-2.5 px-3">Población Meta</th>
+                <th class="py-2.5 px-3 text-right">Cursos / Jornadas</th>
+                <th class="py-2.5 px-3 text-right">Horas</th>
+                <th class="py-2.5 px-3 text-right">Asistentes / Impactados</th>
+                <th class="py-2.5 px-3 text-right rounded-tr-lg">Pendientes</th>
+              </tr>
+            </thead>
+            <tbody id="tablaReportesBody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="py-6 text-center text-slate-400">Cargando datos conciliados...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: REGISTRAR ASISTENCIA ==================== -->
+    <section id="panel-asistencia" class="tab-panel hidden">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-4xl mx-auto">
+        <div class="border-b border-slate-100 pb-4 mb-5">
+          <h2 class="text-lg font-bold text-slate-900">Registro Validado de Asistencia</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Las validaciones de correo, celular colombiano (10 dígitos) y bloqueo de duplicados se aplican en tiempo real antes de guardar en PostgreSQL.
+          </p>
+        </div>
+
+        <form id="formAsistencia" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Curso o Jornada *</label>
+              <select id="asistCurso" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-jamundigreen focus:outline-none">
+                <option value="">Cargando cursos disponibles...</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de ingreso *</label>
+              <select id="asistTipoIngreso" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="inscripcion_previa">Inscripción previa (datos completos)</option>
+                <option value="presencial_rapido">Presencial sin inscripción previa (registro rápido)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo *</label>
+              <input id="asistNombre" type="text" required minlength="4" placeholder="Ej. María Fernanda López"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-jamundigreen focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
+              <input id="asistCorreo" type="email" placeholder="nombre@correo.com"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-jamundigreen focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono celular (10 dígitos)</label>
+              <input id="asistTelefono" type="text" maxlength="10" placeholder="Ej. 3151234567"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-jamundigreen focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Barrio / Vereda</label>
+              <input id="asistBarrio" type="text" placeholder="Ej. Bonanza, Terranova, San Pedro"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Dependencia (solo funcionarios)</label>
+              <input id="asistDependencia" type="text" placeholder="Ej. Secretaría de Educación"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sexo</label>
+              <select id="asistSexo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Rango de edad</label>
+              <select id="asistEdad" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Comunidad o grupo poblacional</label>
+              <select id="asistGrupo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+          </div>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900">
+            <strong>Control de calidad automático:</strong> Si el asistente llega sin inscripción previa y omite el correo o el celular, el sistema permitirá guardar su asistencia pero la marcará como <code>pendiente_completar</code> para cierre semanal.
+          </div>
+
+          <div class="flex justify-end gap-3 pt-2">
+            <button type="reset" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">
+              Limpiar
+            </button>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-jamundigreen hover:bg-jamundigreenlight rounded-lg shadow-sm">
+              Guardar Asistencia
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CREAR CURSO ==================== -->
+    <section id="panel-cursos" class="tab-panel hidden">
+      <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm max-w-3xl mx-auto">
+        <div class="border-b border-slate-100 pb-4 mb-5">
+          <h2 class="text-lg font-bold text-slate-900">Crear Nuevo Curso o Jornada</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Usa catálogos cerrados para garantizar la clasificación exacta en los reportes de la Oficina TIC.
+          </p>
+        </div>
+
+        <form id="formCurso" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Línea / Programa *</label>
+              <select id="cursoPrograma" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sede / Modalidad *</label>
+              <select id="cursoSede" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del curso o taller *</label>
+              <input id="cursoNombre" type="text" required minlength="4" placeholder="Ej. Inteligencia Artificial Aplicada para Emprendedores"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Instructor / Gestor Digital</label>
+              <input id="cursoInstructor" type="text" placeholder="Ej. Jhon Harold Hincapie"
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de inicio *</label>
+              <input id="cursoFecha" type="date" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Horas certificadas *</label>
+              <input id="cursoHoras" type="number" step="0.5" min="1" max="500" value="4" required
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Jornada</label>
+              <select id="cursoJornada" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="Jornada de la mañana">Jornada de la mañana</option>
+                <option value="Jornada de la tarde">Jornada de la tarde</option>
+                <option value="Jornada de la noche">Jornada de la noche</option>
+              </select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Lugar específico (opcional)</label>
+              <input id="cursoLugar" type="text" placeholder="Ej. Punto Vive Digital San Pedro / Institución Educativa..."
+                     class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-3 pt-2">
+            <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-jamundigreen hover:bg-jamundigreenlight rounded-lg shadow-sm">
+              Registrar Curso
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PENDIENTES ==================== -->
+    <section id="panel-pendientes" class="tab-panel hidden">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Cola de Registros Pendientes por Completar</h2>
+            <p class="text-xs text-slate-500">
+              Complete el correo y celular de los asistentes para cambiar automáticamente su estado a <code>completo</code>.
+            </p>
+          </div>
+          <button onclick="cargarPendientes()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg">
+            ↻ Actualizar lista
+          </button>
+        </div>
+
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+                <th class="py-2.5 px-3">Fecha</th>
+                <th class="py-2.5 px-3">Curso</th>
+                <th class="py-2.5 px-3">Participante</th>
+                <th class="py-2.5 px-3">Correo</th>
+                <th class="py-2.5 px-3">Teléfono</th>
+                <th class="py-2.5 px-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tablaPendientesBody" class="divide-y divide-slate-100">
+              <tr><td colspan="6" class="py-6 text-center text-slate-400">Cargando registros pendientes...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal para completar datos de participante -->
+  <div id="modalCompletar" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Completar Datos del Participante</h3>
+      <p id="modalNombre" class="text-xs font-semibold text-jamundigreen"></p>
+      <form id="formCompletar" class="space-y-3">
+        <input type="hidden" id="modalPartId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
+          <input id="modalCorreo" type="email" placeholder="nombre@correo.com" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono celular (10 dígitos)</label>
+          <input id="modalTelefono" type="text" maxlength="10" placeholder="3XXXXXXXXX" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Barrio</label>
+          <input id="modalBarrio" type="text" placeholder="Barrio o vereda" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="cerrarModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-jamundigreen hover:bg-jamundigreenlight rounded-lg">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Pie de página institucional -->
+  <footer class="bg-slate-900 text-slate-300 text-xs mt-10">
+    <div class="max-w-7xl mx-auto px-4 py-5 flex flex-col md:flex-row justify-between items-center gap-3">
+      <div>
+        <p class="font-semibold text-white">Alcaldía Municipal de Jamundí · Oficina de las TIC (InnoLab)</p>
+        <p class="text-slate-400">Cra. 10 # 9-74, Jamundí, Valle del Cauca · Código Postal: 764001 · Tratamiento de datos sujeto a la Ley 1581 de 2012</p>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="/docs" target="_blank" class="text-amber-300 hover:underline">Documentación técnica API (Swagger)</a>
+        <a href="https://www.jamundi.gov.co/Paginas/default.aspx" target="_blank" class="hover:text-white underline">jamundi.gov.co</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const API_BASE = window.location.origin;
+    const MESES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+    function getHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-User-Role": document.getElementById("roleSelect").value
+      };
+    }
+
+    function showToast(msg, type = "success") {
+      const el = document.getElementById("toast");
+      el.className = "fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-lg shadow-lg border text-sm font-medium " + (
+        type === "error"
+          ? "bg-red-50 text-red-900 border-red-300"
+          : type === "warn"
+            ? "bg-amber-50 text-amber-900 border-amber-300"
+            : "bg-green-50 text-green-900 border-green-300"
+      );
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("panel-" + name).classList.remove("hidden");
+
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.remove("border-jamundigreen", "text-jamundigreen", "bg-green-50/70");
+        b.classList.add("border-transparent", "text-slate-600");
+      });
+      const active = document.getElementById("tab-" + name);
+      active.classList.add("border-jamundigreen", "text-jamundigreen", "bg-green-50/70");
+      active.classList.remove("border-transparent", "text-slate-600");
+
+      if (name === "pendientes") cargarPendientes();
+      if (name === "reportes") cargarReportes();
+      if (name === "asistencia") cargarCursos();
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) throw new Error();
+        document.getElementById("statusDot").className = "w-2 h-2 rounded-full bg-green-500";
+        document.getElementById("statusText").textContent = "PostgreSQL 16 Conectado";
+      } catch {
+        document.getElementById("statusDot").className = "w-2 h-2 rounded-full bg-red-500";
+        document.getElementById("statusText").textContent = "Sin conexión con API";
+      }
+    }
+
+    async function cargarCatalogos() {
+      try {
+        const res = await fetch(`${API_BASE}/catalogos`);
+        const data = await res.json();
+
+        const fill = (id, items, valKey, labelKey, defaultVal = null) => {
+          const sel = document.getElementById(id);
+          sel.innerHTML = items.map(it =>
+            `<option value="${it[valKey]}" ${it[valKey] === defaultVal ? "selected" : ""}>${it[labelKey]}</option>`
+          ).join("");
+        };
+
+        fill("cursoPrograma", data.programas, "codigo", "nombre");
+        fill("cursoSede", data.sedes, "nombre", "nombre");
+        fill("asistSexo", data.sexos, "nombre", "nombre", "No informa");
+        fill("asistEdad", data.rangos_edad, "etiqueta", "etiqueta", "No informa");
+        fill("asistGrupo", data.grupos_poblacionales, "nombre", "nombre", "Otro / No informa");
+      } catch (e) {
+        showToast("Error cargando catálogos desde PostgreSQL.", "error");
+      }
+    }
+
+    async function cargarCursos() {
+      try {
+        const res = await fetch(`${API_BASE}/cursos?limite=200`);
+        const data = await res.json();
+        const sel = document.getElementById("asistCurso");
+        if (!data.cursos || data.cursos.length === 0) {
+          sel.innerHTML = `<option value="">No hay cursos registrados aún</option>`;
+          return;
+        }
+        sel.innerHTML = data.cursos.map(c =>
+          `<option value="${c.id_curso}">[${c.fecha_inicio}] ${c.linea_programa} · ${c.nombre_curso} (${c.sede || 'Externo'})</option>`
+        ).join("");
+      } catch (e) {
+        showToast("No se pudieron cargar los cursos.", "error");
+      }
+    }
+
+    async function cargarReportes() {
+      const anio = document.getElementById("filtroAnio").value;
+      const mes = document.getElementById("filtroMes").value;
+      const url = `${API_BASE}/reportes/mensual?anio=${anio}` + (mes ? `&mes=${mes}` : "");
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+
+        let ciud = 0, func = 0;
+        (data.cumplimiento_metas || []).forEach(m => {
+          if (m.poblacion_meta === "ciudadanos") ciud = Number(m.total_capacitados);
+          if (m.poblacion_meta === "funcionarios") func = Number(m.total_capacitados);
+        });
+
+        document.getElementById("kpiCiudadanos").textContent = ciud.toLocaleString("es-CO");
+        const pctC = Math.min(100, (ciud / 2500) * 100);
+        document.getElementById("barCiudadanos").style.width = pctC.toFixed(1) + "%";
+        document.getElementById("pctCiudadanos").textContent = `Avance real: ${((ciud / 2500) * 100).toFixed(1)} % de la meta anual`;
+
+        document.getElementById("kpiFuncionarios").textContent = func.toLocaleString("es-CO");
+        const pctF = Math.min(100, (func / 160) * 100);
+        document.getElementById("barFuncionarios").style.width = pctF.toFixed(1) + "%";
+        document.getElementById("pctFuncionarios").textContent = `Avance real: ${((func / 160) * 100).toFixed(1)} % de la meta anual`;
+
+        const tbody = document.getElementById("tablaReportesBody");
+        const rows = data.detalle_mensual || [];
+        let totalPend = 0;
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Sin registros para el filtro seleccionado.</td></tr>`;
+        } else {
+          tbody.innerHTML = rows.map(r => {
+            totalPend += Number(r.registros_pendientes || 0);
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="py-2.5 px-3 font-medium">${MESES[r.mes] || r.mes}</td>
+                <td class="py-2.5 px-3"><span class="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-0.5 rounded">${r.linea_programa}</span></td>
+                <td class="py-2.5 px-3 capitalize text-slate-600">${r.poblacion_meta}</td>
+                <td class="py-2.5 px-3 text-right">${r.total_cursos_jornadas}</td>
+                <td class="py-2.5 px-3 text-right">${Number(r.total_horas).toLocaleString("es-CO")}</td>
+                <td class="py-2.5 px-3 text-right font-bold text-slate-900">${Number(r.total_asistentes_impactados).toLocaleString("es-CO")}</td>
+                <td class="py-2.5 px-3 text-right ${r.registros_pendientes > 0 ? 'text-amber-700 font-bold' : 'text-slate-400'}">${r.registros_pendientes}</td>
+              </tr>`;
+          }).join("");
+        }
+        document.getElementById("kpiPendientes").textContent = totalPend.toLocaleString("es-CO");
+        document.getElementById("badgePendientes").textContent = totalPend;
+      } catch (e) {
+        showToast("Error consultando el reporte mensual.", "error");
+      }
+    }
+
+    function descargarExcel() {
+      const anio = document.getElementById("filtroAnio").value;
+      const mes = document.getElementById("filtroMes").value;
+      const url = `${API_BASE}/reportes/exportar-excel?anio=${anio}` + (mes ? `&mes=${mes}` : "");
+      window.location.href = url;
+      showToast("Generando y descargando archivo Excel oficial...");
+    }
+
+    async function cargarPendientes() {
+      try {
+        const res = await fetch(`${API_BASE}/asistencias/pendientes?limite=100`);
+        const data = await res.json();
+        const tbody = document.getElementById("tablaPendientesBody");
+        const regs = data.registros || [];
+        if (regs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-green-700 font-medium">¡Excelente! No hay registros pendientes por completar.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = regs.map(r => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-500">${r.fecha_inicio}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${r.nombre_curso}</td>
+            <td class="py-2.5 px-3">${r.nombre_completo}</td>
+            <td class="py-2.5 px-3 text-xs">${r.correo || '<span class="text-amber-600 italic">Falta</span>'}</td>
+            <td class="py-2.5 px-3 text-xs">${r.telefono || '<span class="text-amber-600 italic">Falta</span>'}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="abrirModal(${r.id_participante}, '${r.nombre_completo.replace(/'/g, "\\'")}', '${r.correo || ''}', '${r.telefono || ''}')"
+                      class="text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1 rounded-md">
+                Completar
+              </button>
+            </td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        showToast("Error cargando registros pendientes.", "error");
+      }
+    }
+
+    function abrirModal(id, nombre, correo, tel) {
+      document.getElementById("modalPartId").value = id;
+      document.getElementById("modalNombre").textContent = nombre;
+      document.getElementById("modalCorreo").value = correo;
+      document.getElementById("modalTelefono").value = tel;
+      document.getElementById("modalBarrio").value = "";
+      const m = document.getElementById("modalCompletar");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function cerrarModal() {
+      const m = document.getElementById("modalCompletar");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    // Envío formulario asistencia
+    document.getElementById("formAsistencia").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        id_curso: Number(document.getElementById("asistCurso").value),
+        tipo_ingreso: document.getElementById("asistTipoIngreso").value,
+        nombre_completo: document.getElementById("asistNombre").value,
+        correo: document.getElementById("asistCorreo").value || null,
+        telefono: document.getElementById("asistTelefono").value || null,
+        barrio: document.getElementById("asistBarrio").value || null,
+        dependencia: document.getElementById("asistDependencia").value || null,
+        sexo: document.getElementById("asistSexo").value,
+        rango_edad: document.getElementById("asistEdad").value,
+        grupo_poblacional: document.getElementById("asistGrupo").value
+      };
+      try {
+        const res = await fetch(`${API_BASE}/asistencias/registro-rapido`, {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(" | ") : data.detail;
+          showToast(`Error (${res.status}): ${errMsg}`, "error");
+          return;
+        }
+        showToast(data.mensaje, data.estado_registro === "completo" ? "success" : "warn");
+        e.target.reset();
+        cargarReportes();
+      } catch {
+        showToast("Error de red al guardar la asistencia.", "error");
+      }
+    });
+
+    // Envío formulario curso
+    document.getElementById("formCurso").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        programa_codigo: document.getElementById("cursoPrograma").value,
+        sede_nombre: document.getElementById("cursoSede").value,
+        nombre_curso: document.getElementById("cursoNombre").value,
+        instructor: document.getElementById("cursoInstructor").value || null,
+        fecha_inicio: document.getElementById("cursoFecha").value,
+        horas: Number(document.getElementById("cursoHoras").value),
+        jornada: document.getElementById("cursoJornada").value,
+        lugar_detalle: document.getElementById("cursoLugar").value || null
+      };
+      try {
+        const res = await fetch(`${API_BASE}/cursos`, {
+          method: "POST",
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(" | ") : data.detail;
+          showToast(`Error (${res.status}): ${errMsg}`, "error");
+          return;
+        }
+        showToast(`Curso creado con ID #${data.id_curso}.`, "success");
+        e.target.reset();
+        cargarCursos();
+      } catch {
+        showToast("Error de red al crear el curso.", "error");
+      }
+    });
+
+    // Envío formulario completar participante
+    document.getElementById("formCompletar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("modalPartId").value;
+      const payload = {
+        correo: document.getElementById("modalCorreo").value || null,
+        telefono: document.getElementById("modalTelefono").value || null,
+        barrio: document.getElementById("modalBarrio").value || null
+      };
+      try {
+        const res = await fetch(`${API_BASE}/participantes/${id}/completar`, {
+          method: "PATCH",
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = Array.isArray(data.detail) ? data.detail.map(d => d.msg).join(" | ") : data.detail;
+          showToast(`Error (${res.status}): ${errMsg}`, "error");
+          return;
+        }
+        showToast(data.mensaje, "success");
+        cerrarModal();
+        cargarPendientes();
+        cargarReportes();
+      } catch {
+        showToast("Error de red al actualizar participante.", "error");
+      }
+    });
+
+    // Inicialización
+    document.getElementById("cursoFecha").valueAsDate = new Date();
+    checkHealth();
+    cargarCatalogos();
+    cargarCursos();
+    cargarReportes();
+  </script>
+</body>
+</html>
