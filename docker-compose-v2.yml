@@ -1,0 +1,36 @@
+services:
+  postgres_innolab:
+    image: postgres:16-alpine
+    container_name: innolab_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-innolab_jamundi}
+      POSTGRES_USER: ${POSTGRES_USER:-innolab_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CambiarClaveSegura2026!}
+      TZ: America/Bogota
+    ports:
+      - "5432:5432"
+    volumes:
+      - innolab_pgdata:/var/lib/postgresql/data
+      - ./01_schema_innolab_postgresql.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-innolab_admin} -d ${POSTGRES_DB:-innolab_jamundi}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api_innolab:
+    build: .
+    container_name: innolab_api
+    restart: unless-stopped
+    depends_on:
+      postgres_innolab:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-innolab_admin}:${POSTGRES_PASSWORD:-CambiarClaveSegura2026!}@postgres_innolab:5432/${POSTGRES_DB:-innolab_jamundi}
+      TZ: America/Bogota
+    ports:
+      - "8000:8000"
+
+volumes:
+  innolab_pgdata:
