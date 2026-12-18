@@ -1,0 +1,26 @@
+# Entorno virtual y caché de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Datos reales de ciudadanos y reportes (Ley 1581 de 2012 - NO SUBIR A GIT)
+*.xlsx
+*.xls
+*.csv
+*.dump
+*.sql.gz
+etl_salida/
+!etl_salida/auditoria_etl_2026.json
+
+# Documentos temporales y sistema operativo
+.DS_Store
+Thumbs.db
+*.bak
+~$*.docx
