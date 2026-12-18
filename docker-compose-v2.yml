@@ -12,7 +12,7 @@ services:
       - "5432:5432"
     volumes:
       - innolab_pgdata:/var/lib/postgresql/data
-      - ./01_schema_innolab_postgresql.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./01_schema_innolab_postgresql-v2.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-innolab_admin} -d ${POSTGRES_DB:-innolab_jamundi}"]
       interval: 10s
